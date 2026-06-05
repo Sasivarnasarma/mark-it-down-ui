@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  # Python backend running the FastAPI app
+  web-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: markitdown-studio-api:latest
+    container_name: markitdown_api_service
+    restart: unless-stopped
+    environment:
+      - PORT=8000
+    # Port 8000 is exposed within the internal docker network.
+    # Nginx will route incoming traffic to it, keeping it protected from direct public access.
+    expose:
+      - "8000"
+    ports:
+      - "8000:8000"
+
+  # Nginx Reverse Proxy running in front of the API
+  nginx:
+    image: nginx:alpine
+    container_name: markitdown_nginx_proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"     # Map host port 80 (HTTP) to container port 80
+      # (Optionally uncomment port 443 if you setup SSL later)
+      # - "443:443"
+    volumes:
+      # Mount our custom nginx configuration
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - web-api
+    networks:
+      - default
+
+networks:
+  default:
+    driver: bridge

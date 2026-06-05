@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MarkItDown Studio</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Orbitron:wght@400..900&family=Outfit:wght@100..900&display=swap" rel="stylesheet">
+    <!-- Main Style -->
+    <link rel="stylesheet" href="style.css">
+    <!-- Marked.js Markdown Parser -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+    <!-- Background grid decoration -->
+    <div class="grid-overlay"></div>
+    <div class="glowing-orb-1"></div>
+    <div class="glowing-orb-2"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="header-left">
+                <div class="logo-icon">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <path d="M9 15l2 2 4-4"></path>
+                    </svg>
+                </div>
+                <div class="logo-text">
+                    <h1>MARKITDOWN <span class="badge">STUDIO</span></h1>
+                    <p class="subtitle">Convert any document or URL into clean Markdown locally</p>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="status-indicator" id="statusIndicator">
+                    <span class="status-dot pulsing"></span>
+                    <span class="status-text">SYSTEM READY</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="app-workspace">
+            <!-- Left Panel: Inputs -->
+            <section class="panel panel-input">
+                <div class="panel-header">
+                    <div class="panel-title-group">
+                        <span class="step-num">01</span>
+                        <h2>Document Source</h2>
+                    </div>
+                </div>
+
+                <div class="panel-body">
+                    <!-- Drop Zone -->
+                    <div class="drop-zone" id="dropZone">
+                        <input type="file" id="fileInput" class="file-input" hidden>
+                        <div class="drop-zone-content">
+                            <div class="drop-icon">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                            </div>
+                            <h3>Drag & drop your file here</h3>
+                            <p class="browse-text">or <span class="highlight">browse files</span> from your device</p>
+                            <span class="formats-info">PDF, Word, Excel, PPTX, EPub, ZIP, HTML, CSV, JSON, XML, TXT</span>
+                        </div>
+                        <!-- File Details Panel (Hidden by default) -->
+                        <div class="file-details" id="fileDetails" style="display: none;">
+                            <div class="file-icon-large">
+                                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                    <polyline points="14 2 14 8 20 8"></polyline>
+                                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                                    <polyline points="10 9 9 9 8 9"></polyline>
+                                </svg>
+                            </div>
+                            <div class="file-info-text">
+                                <span class="file-name" id="fileName">document.pdf</span>
+                                <span class="file-size" id="fileSize">2.4 MB</span>
+                            </div>
+                            <button class="btn-icon btn-remove" id="btnRemoveFile" title="Remove file">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Divider -->
+                    <div class="form-divider">
+                        <span class="divider-line"></span>
+                        <span class="divider-text">OR</span>
+                        <span class="divider-line"></span>
+                    </div>
+
+                    <!-- URL Input Box -->
+                    <div class="url-input-container">
+                        <label for="urlInput">Enter Document or YouTube URL</label>
+                        <div class="url-input-wrapper">
+                            <span class="input-icon">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="2" y1="12" x2="22" y2="12"></line>
+                                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                                </svg>
+                            </span>
+                            <input type="url" id="urlInput" class="text-input" placeholder="https://www.youtube.com/watch?v=... or https://example.com/page">
+                            <button class="btn-clear" id="btnClearUrl" style="display: none;">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Convert Action Button -->
+                    <button class="btn-primary" id="btnConvert" disabled>
+                        <span class="btn-text">CONVERT DOCUMENT</span>
+                        <span class="btn-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="22" y1="2" x2="11" y2="13"></line>
+                                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                            </svg>
+                        </span>
+                    </button>
+
+                    <!-- Status Display -->
+                    <div class="conversion-status" id="statusContainer" style="display: none;">
+                        <div class="status-top">
+                            <span class="status-label" id="statusLabel">Converting file...</span>
+                            <span class="status-percent" id="statusPercent">0%</span>
+                        </div>
+                        <div class="progress-bar-container">
+                            <div class="progress-bar-fill" id="progressBarFill"></div>
+                        </div>
+                        <div class="console-box" id="consoleBox">
+                            <div class="console-line">> Initializing parser...</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Markdown Preview & Code -->
+            <section class="panel panel-output">
+                <div class="panel-header">
+                    <div class="panel-title-group">
+                        <span class="step-num">02</span>
+                        <h2>Markdown Output</h2>
+                    </div>
+                    <!-- Tab Controls -->
+                    <div class="tab-controls">
+                        <button class="tab-btn active" data-tab="raw">Raw Markdown</button>
+                        <button class="tab-btn" data-tab="preview">Document Preview</button>
+                    </div>
+                </div>
+
+                <div class="panel-body output-body">
+                    <!-- Action Toolbar -->
+                    <div class="output-toolbar">
+                        <span class="output-file-info" id="outputFileInfo">No active document</span>
+                        <div class="toolbar-actions">
+                            <button class="btn-secondary" id="btnCopy" disabled>
+                                <span class="btn-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                    </svg>
+                                </span>
+                                Copy Code
+                            </button>
+                            <button class="btn-secondary" id="btnDownload" disabled>
+                                <span class="btn-icon">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <polyline points="7 10 12 15 17 10"></polyline>
+                                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                                    </svg>
+                                </span>
+                                Download .md
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Output Container -->
+                    <div class="output-content-container">
+                        <!-- Raw Code Tab (Default) -->
+                        <div class="tab-content" id="tabContentRaw">
+                            <div class="code-editor-wrapper">
+                                <div class="line-numbers" id="lineNumbers">
+                                    <span>1</span>
+                                </div>
+                                <textarea class="markdown-textarea" id="markdownTextarea" readonly placeholder="Your converted Markdown output will appear here..."></textarea>
+                            </div>
+                        </div>
+
+                        <!-- Rendered HTML Tab -->
+                        <div class="tab-content" id="tabContentPreview" style="display: none;">
+                            <div class="html-preview" id="htmlPreview">
+                                <p class="preview-placeholder">Your document preview will appear here...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+        
+        <!-- Toast Notification Container -->
+        <div class="toast-container" id="toastContainer"></div>
+
+        <!-- History & Info Footer -->
+        <footer class="app-footer">
+            <div class="footer-left">
+                <span class="footer-title">RECENT CONVERSIONS</span>
+                <div class="history-list" id="historyList">
+                    <span class="history-empty">No recent conversions</span>
+                </div>
+            </div>
+            <div class="footer-right">
+                <span>MarkItDown Studio v1.0 • Running Locally</span>
+            </div>
+        </footer>
+    </div>
+    
+    <!-- Main Logic Script -->
+    <script src="app.js"></script>
+</body>
+</html>
