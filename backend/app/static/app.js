@@ -11,6 +11,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const fileSize = document.getElementById('fileSize');
     const btnRemoveFile = document.getElementById('btnRemoveFile');
     
+    const folderDropZone = document.getElementById('folderDropZone');
+    const folderInput = document.getElementById('folderInput');
+    const folderDetails = document.getElementById('folderDetails');
+    const folderName = document.getElementById('folderName');
+    const folderSize = document.getElementById('folderSize');
+    const btnRemoveFolder = document.getElementById('btnRemoveFolder');
+    
     const urlInput = document.getElementById('urlInput');
     const btnClearUrl = document.getElementById('btnClearUrl');
     
@@ -42,10 +49,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // App State
     let selectedFile = null;
+    let selectedFiles = []; // For folder upload
     let activeTab = 'raw';
     let currentMarkdown = '';
     let currentDocumentName = '';
     let conversionHistory = [];
+
+    // Constants for Filtering
+    const ALLOWED_EXTENSIONS = new Set([
+        '.js', '.jsx', '.ts', '.tsx', '.vue', '.svelte', '.html', '.css', '.scss', '.sass', '.less',
+        '.py', '.java', '.c', '.cpp', '.h', '.hpp', '.cs', '.go', '.rb', '.php', '.swift', '.kt', 
+        '.rs', '.dart', '.sql', '.sh', '.bat', '.ps1', '.json', '.xml', '.yaml', '.yml', '.toml', '.ini',
+        '.txt', '.md', '.csv', '.docx', '.pptx', '.pdf', '.rtf'
+    ]);
+
+    const DEFAULT_IGNORES = [
+        /(?:^|\/)\.git(?:$|\/)/,
+        /(?:^|\/)node_modules(?:$|\/)/,
+        /(?:^|\/)__pycache__(?:$|\/)/,
+        /(?:^|\/)venv(?:$|\/)/,
+        /(?:^|\/)\.venv(?:$|\/)/,
+        /(?:^|\/)env(?:$|\/)/,
+        /(?:^|\/)\.env(?:$|\/)/,
+        /(?:^|\/)dist(?:$|\/)/,
+        /(?:^|\/)build(?:$|\/)/,
+        /(?:^|\/)target(?:$|\/)/,
+        /(?:^|\/)\.idea(?:$|\/)/,
+        /(?:^|\/)\.vscode(?:$|\/)/
+    ];
 
     // Initialize application
     initApp();
@@ -178,6 +209,26 @@ document.addEventListener('DOMContentLoaded', () => {
             clearFileSelection();
         });
 
+        // Folder Drop Zone Click
+        folderDropZone.addEventListener('click', (e) => {
+            if (selectedFiles.length > 0 || selectedFile) return;
+            if (e.target.closest('.btn-remove')) return;
+            folderInput.click();
+        });
+
+        // Folder Input Change
+        folderInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFolderSelect(e.target.files);
+            }
+        });
+
+        // Remove Folder Button
+        btnRemoveFolder.addEventListener('click', (e) => {
+            e.stopPropagation();
+            clearFolderSelection();
+        });
+
         // URL Input handler
         urlInput.addEventListener('input', () => {
             const val = urlInput.value.trim();
@@ -186,11 +237,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 // Disable file inputs to prevent mixed mode
                 dropZone.style.opacity = '0.5';
                 dropZone.style.pointerEvents = 'none';
+                folderDropZone.style.opacity = '0.5';
+                folderDropZone.style.pointerEvents = 'none';
                 updateConvertButtonState();
             } else {
                 btnClearUrl.style.display = 'none';
                 dropZone.style.opacity = '1';
                 dropZone.style.pointerEvents = 'auto';
+                folderDropZone.style.opacity = '1';
+                folderDropZone.style.pointerEvents = 'auto';
                 updateConvertButtonState();
             }
         });
@@ -201,6 +256,8 @@ document.addEventListener('DOMContentLoaded', () => {
             btnClearUrl.style.display = 'none';
             dropZone.style.opacity = '1';
             dropZone.style.pointerEvents = 'auto';
+            folderDropZone.style.opacity = '1';
+            folderDropZone.style.pointerEvents = 'auto';
             updateConvertButtonState();
         });
 
@@ -222,9 +279,57 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Helper Filtering Functions
+    function readFileAsText(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = e => resolve(e.target.result);
+            reader.onerror = e => reject(e);
+            reader.readAsText(file);
+        });
+    }
+
+    function parseGitignore(content) {
+        const rules = content.split('\n')
+            .map(line => line.trim())
+            .filter(line => line && !line.startsWith('#'));
+        
+        return rules.map(rule => {
+            let isDir = rule.endsWith('/');
+            if (isDir) rule = rule.slice(0, -1);
+            let isNegated = rule.startsWith('!');
+            if (isNegated) rule = rule.slice(1);
+            
+            let regexStr = rule.replace(/[.+^${}()|[\]\\]/g, '\\$&')
+                               .replace(/\*/g, '.*')
+                               .replace(/\?/g, '.');
+            
+            if (!rule.startsWith('/')) {
+                regexStr = '(?:^|\\/)' + regexStr + '(?:\\/|$)';
+            } else {
+                regexStr = '^' + regexStr.slice(1) + '(?:\\/|$)';
+            }
+            return { regex: new RegExp(regexStr), isNegated };
+        });
+    }
+
+    function isFileIgnored(path, rules) {
+        for (const defaultRegex of DEFAULT_IGNORES) {
+            if (defaultRegex.test(path)) return true;
+        }
+        let ignored = false;
+        for (const rule of rules) {
+            if (rule.regex.test(path)) {
+                ignored = !rule.isNegated;
+            }
+        }
+        return ignored;
+    }
+
     // Handle File Selection
     function handleFileSelect(file) {
         selectedFile = file;
+        selectedFiles = []; // Clear folder if any
         fileName.textContent = file.name;
         fileSize.textContent = formatBytes(file.size);
         
@@ -233,9 +338,11 @@ document.addEventListener('DOMContentLoaded', () => {
         fileDetails.style.display = 'flex';
         dropZone.style.borderStyle = 'solid';
         
-        // Disable URL Input
+        // Disable other inputs
         urlInput.disabled = true;
         urlInput.closest('.url-input-container').style.opacity = '0.5';
+        folderDropZone.style.opacity = '0.5';
+        folderDropZone.style.pointerEvents = 'none';
         
         updateConvertButtonState();
         showToast('info', `Selected file: ${file.name}`);
@@ -251,9 +358,90 @@ document.addEventListener('DOMContentLoaded', () => {
         fileDetails.style.display = 'none';
         dropZone.style.borderStyle = 'dashed';
         
-        // Enable URL Input
+        // Enable other inputs
         urlInput.disabled = false;
         urlInput.closest('.url-input-container').style.opacity = '1';
+        folderDropZone.style.opacity = '1';
+        folderDropZone.style.pointerEvents = 'auto';
+        
+        updateConvertButtonState();
+    }
+
+    // Handle Folder Selection
+    async function handleFolderSelect(files) {
+        selectedFile = null; // Clear single file if any
+        
+        const allFiles = Array.from(files);
+        let gitignoreRules = [];
+        
+        // Show processing state
+        folderName.textContent = "Analyzing folder...";
+        folderSize.textContent = "Filtering files...";
+        folderDropZone.querySelector('.drop-zone-content').style.display = 'none';
+        folderDetails.style.display = 'flex';
+        folderDropZone.style.borderStyle = 'solid';
+        btnConvert.disabled = true;
+
+        // Process .gitignore files
+        const gitignoreFiles = allFiles.filter(f => f.name === '.gitignore');
+        for (const gitignoreFile of gitignoreFiles) {
+            try {
+                const content = await readFileAsText(gitignoreFile);
+                gitignoreRules = gitignoreRules.concat(parseGitignore(content));
+            } catch (e) {
+                console.error("Failed to read .gitignore:", e);
+            }
+        }
+
+        // Apply filters
+        selectedFiles = allFiles.filter(f => {
+            const path = f.webkitRelativePath || f.name;
+            if (isFileIgnored(path, gitignoreRules)) return false;
+            
+            const lastDot = f.name.lastIndexOf('.');
+            if (lastDot === -1) return false;
+            
+            const ext = f.name.substring(lastDot).toLowerCase();
+            return ALLOWED_EXTENSIONS.has(ext);
+        });
+        
+        // Get folder name
+        let fName = 'Selected Folder';
+        if (allFiles.length > 0 && allFiles[0].webkitRelativePath) {
+            fName = allFiles[0].webkitRelativePath.split('/')[0];
+        }
+        
+        let totalSize = 0;
+        selectedFiles.forEach(f => totalSize += f.size);
+        
+        folderName.textContent = fName;
+        folderSize.textContent = `${selectedFiles.length} files (${formatBytes(totalSize)})`;
+        
+        // Disable other inputs
+        urlInput.disabled = true;
+        urlInput.closest('.url-input-container').style.opacity = '0.5';
+        dropZone.style.opacity = '0.5';
+        dropZone.style.pointerEvents = 'none';
+        
+        updateConvertButtonState();
+        showToast('info', `Selected folder: ${fName} (${selectedFiles.length} valid files)`);
+    }
+
+    // Clear Selected Folder
+    function clearFolderSelection() {
+        selectedFiles = [];
+        folderInput.value = '';
+        
+        // Restore upload content, hide folder details
+        folderDropZone.querySelector('.drop-zone-content').style.display = 'flex';
+        folderDetails.style.display = 'none';
+        folderDropZone.style.borderStyle = 'dashed';
+        
+        // Enable other inputs
+        urlInput.disabled = false;
+        urlInput.closest('.url-input-container').style.opacity = '1';
+        dropZone.style.opacity = '1';
+        dropZone.style.pointerEvents = 'auto';
         
         updateConvertButtonState();
     }
@@ -261,8 +449,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Update the conversion button disabled status
     function updateConvertButtonState() {
         const hasFile = selectedFile !== null;
+        const hasFolder = selectedFiles.length > 0;
         const hasUrl = urlInput.value.trim() !== '';
-        btnConvert.disabled = !(hasFile || hasUrl);
+        btnConvert.disabled = !(hasFile || hasFolder || hasUrl);
     }
 
     // Formatting Bytes to Readable size
@@ -330,7 +519,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Start Conversion Trigger
     async function startConversion() {
-        if (!selectedFile && !urlInput.value.trim()) return;
+        if (!selectedFile && selectedFiles.length === 0 && !urlInput.value.trim()) return;
 
         // Reset UI status
         statusContainer.style.display = 'flex';
@@ -344,6 +533,7 @@ document.addEventListener('DOMContentLoaded', () => {
         logToConsole('Initializing MarkItDown connection...', 'info');
         
         const isUrl = urlInput.value.trim() !== '';
+        const isFolder = selectedFiles.length > 0;
         
         // Simulate progress logs while waiting for endpoint
         let progress = 5;
@@ -375,6 +565,23 @@ document.addEventListener('DOMContentLoaded', () => {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ url: targetUrl })
+                });
+            } else if (isFolder) {
+                let fName = 'folder';
+                if (selectedFiles[0].webkitRelativePath) {
+                    fName = selectedFiles[0].webkitRelativePath.split('/')[0];
+                }
+                currentDocumentName = fName;
+                logToConsole(`Uploading folder with ${selectedFiles.length} files...`, 'info');
+                
+                const formData = new FormData();
+                selectedFiles.forEach(f => {
+                    formData.append('files', f);
+                });
+                
+                res = await fetch('/api/convert-folder', {
+                    method: 'POST',
+                    body: formData
                 });
             } else {
                 currentDocumentName = selectedFile.name;

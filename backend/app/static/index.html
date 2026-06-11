@@ -101,6 +101,46 @@
                         <span class="divider-line"></span>
                     </div>
 
+                    <!-- Folder Drop Zone -->
+                    <div class="drop-zone" id="folderDropZone">
+                        <input type="file" id="folderInput" class="file-input" webkitdirectory directory multiple hidden>
+                        <div class="drop-zone-content">
+                            <div class="drop-icon">
+                                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                                </svg>
+                            </div>
+                            <h3>Drag & drop your folder here</h3>
+                            <p class="browse-text">or <span class="highlight">browse folders</span> from your device</p>
+                            <span class="formats-info">Extracts all supported code/docs. Automatically ignores .gitignore files and binaries.</span>
+                        </div>
+                        <!-- Folder Details Panel (Hidden by default) -->
+                        <div class="file-details" id="folderDetails" style="display: none;">
+                            <div class="file-icon-large">
+                                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                                </svg>
+                            </div>
+                            <div class="file-info-text">
+                                <span class="file-name" id="folderName">project-folder</span>
+                                <span class="file-size" id="folderSize">12 files</span>
+                            </div>
+                            <button class="btn-icon btn-remove" id="btnRemoveFolder" title="Remove folder">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Divider -->
+                    <div class="form-divider">
+                        <span class="divider-line"></span>
+                        <span class="divider-text">OR</span>
+                        <span class="divider-line"></span>
+                    </div>
+
                     <!-- URL Input Box -->
                     <div class="url-input-container">
                         <label for="urlInput">Enter Document or YouTube URL</label>

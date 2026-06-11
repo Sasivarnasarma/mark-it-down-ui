@@ -1,6 +1,7 @@
 import os
 import shutil
 import tempfile
+from typing import List
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -82,6 +83,48 @@ async def convert_file(file: UploadFile = File(...)):
                 os.remove(temp_path)
             except Exception as cleanup_err:
                 print(f"Failed to remove temporary file {temp_path}: {cleanup_err}")
+
+@app.post("/api/convert-folder")
+async def convert_folder(files: List[UploadFile] = File(...)):
+    if md is None:
+        raise HTTPException(status_code=503, detail="MarkItDown converter is not initialized.")
+    
+    combined_content = []
+    
+    for file in files:
+        # Provide a fallback if filename is empty or None
+        filename = file.filename or "unknown_file"
+        _, ext = os.path.splitext(filename)
+        
+        try:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as temp_file:
+                shutil.copyfileobj(file.file, temp_file)
+                temp_path = temp_file.name
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to create temporary file for {filename}: {str(e)}")
+            
+        try:
+            # Run MarkItDown conversion
+            result = md.convert(temp_path)
+            if result and result.text_content:
+                combined_content.append(f"# File: {filename}\n\n{result.text_content}")
+            else:
+                combined_content.append(f"# File: {filename}\n\n*(No text content extracted)*")
+        except Exception as e:
+            # If one file fails, we append the error but continue processing the rest
+            combined_content.append(f"# File: {filename}\n\n*(Failed to convert: {str(e)})*")
+        finally:
+            if os.path.exists(temp_path):
+                try:
+                    os.remove(temp_path)
+                except:
+                    pass
+                    
+    return {
+        "success": True,
+        "filename": "folder_export",
+        "content": "\n\n---\n\n".join(combined_content)
+    }
 
 @app.post("/api/convert-url")
 async def convert_url(request: UrlConvertRequest):
