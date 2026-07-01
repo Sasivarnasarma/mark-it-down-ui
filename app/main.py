@@ -1,9 +1,12 @@
+import base64
+import io
 import logging
 import os
 import shutil
 import tempfile
 from typing import List, Dict, Any
 from urllib.parse import urlparse, parse_qs
+import zipfile
 
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -135,14 +138,19 @@ async def convert_file(request: Request, file: UploadFile = File(...)) -> Dict[s
 
 @app.post("/api/convert-folder")
 @limiter.limit("10/minute")
-async def convert_folder(request: Request, files: List[UploadFile] = File(...)) -> Dict[str, Any]:
-    """Upload multiple documents in a single payload and combine them into a single Markdown file.
-    
-    Processes files sequentially, appending errors or empty contents to the output stream
-    rather than aborting the entire batch.
+async def convert_folder(
+    request: Request, 
+    files: List[UploadFile] = File(...),
+    export_type: str = Form("merge")
+) -> Dict[str, Any]:
+    """Upload multiple documents in a single payload and combine them into a single Markdown file
+
+    or return them individually inside a Base64-encoded ZIP archive.
     """
     converter = _get_converter()
-    logger.info(f"Incoming folder conversion request. File count: {len(files)}")
+    logger.info(f"Incoming folder conversion request. File count: {len(files)}, export_type: {export_type}")
+    
+    zip_contents = []
     combined_content = []
     
     for file in files:
@@ -159,13 +167,10 @@ async def convert_folder(request: Request, files: List[UploadFile] = File(...)) 
             
         try:
             result = converter.convert(temp_path)
-            if result and result.text_content:
-                combined_content.append(f"# File: {filename}\n\n{result.text_content}")
-            else:
-                combined_content.append(f"# File: {filename}\n\n*(No text content extracted)*")
+            content = result.text_content if result and result.text_content else "*(No text content extracted)*"
         except Exception as e:
             logger.error(f"Sequenced file conversion failed for {filename}: {str(e)}")
-            combined_content.append(f"# File: {filename}\n\n*(Failed to convert: {str(e)})*")
+            content = f"*(Failed to convert: {str(e)})*"
         finally:
             if os.path.exists(temp_path):
                 try:
@@ -173,8 +178,30 @@ async def convert_folder(request: Request, files: List[UploadFile] = File(...)) 
                 except Exception as cleanup_err:
                     logger.debug(f"Failed to clean folder temp file {temp_path}: {cleanup_err}")
                     
+        if export_type == "zip":
+            zip_contents.append((filename, content))
+        else:
+            combined_content.append(f"# File: {filename}\n\n{content}")
+            
+    if export_type == "zip":
+        zip_buffer = io.BytesIO()
+        with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+            for fname, fcontent in zip_contents:
+                base_name, _ = os.path.splitext(fname)
+                zip_file.writestr(f"{base_name}.md", fcontent)
+        
+        zip_buffer.seek(0)
+        base64_zip = base64.b64encode(zip_buffer.getvalue()).decode("utf-8")
+        return {
+            "success": True,
+            "export_type": "zip",
+            "filename": "converted_documents.zip",
+            "content": base64_zip
+        }
+        
     return {
         "success": True,
+        "export_type": "merge",
         "filename": "folder_export",
         "content": "\n\n---\n\n".join(combined_content)
     }

@@ -32,10 +32,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const outputFileInfo = document.getElementById('outputFileInfo');
     const btnCopy = document.getElementById('btnCopy');
     const btnDownload = document.getElementById('btnDownload');
+    const btnCopyHtml = document.getElementById('btnCopyHtml');
+    const btnDownloadHtml = document.getElementById('btnDownloadHtml');
+    const btnExportTrigger = document.getElementById('btnExportTrigger');
+    const exportDropdownMenu = document.getElementById('exportDropdownMenu');
+    const fileOptionsContainer = document.getElementById('fileOptionsContainer');
+    const folderOptionsContainer = document.getElementById('folderOptionsContainer');
+    
+    const btnViewMode = document.getElementById('btnViewMode');
+    const btnEditMode = document.getElementById('btnEditMode');
+    const rawCodeContainer = document.getElementById('rawCodeContainer');
+    const rawMarkdownCode = document.getElementById('rawMarkdownCode');
     
     const markdownTextarea = document.getElementById('markdownTextarea');
     const htmlPreview = document.getElementById('htmlPreview');
-    const lineNumbers = document.getElementById('lineNumbers');
     
     const tabBtns = document.querySelectorAll('.tab-btn');
     const tabContents = {
@@ -44,6 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     
     const historyList = document.getElementById('historyList');
+    const btnClearHistory = document.getElementById('btnClearHistory');
     const toastContainer = document.getElementById('toastContainer');
     const statusIndicator = document.getElementById('statusIndicator');
 
@@ -51,6 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let selectedFile = null;
     let selectedFiles = []; // For folder upload
     let activeTab = 'raw';
+    let editorMode = 'view';
     let currentMarkdown = '';
     let currentDocumentName = '';
     let conversionHistory = [];
@@ -171,7 +183,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // File Input Change
         fileInput.addEventListener('change', (e) => {
             if (e.target.files.length > 0) {
-                handleFileSelect(e.target.files[0]);
+                handleFileSelect(e.target.files);
             }
         });
 
@@ -180,7 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
             dropZone.addEventListener(eventName, (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                if (!selectedFile) {
+                if (!selectedFile && selectedFiles.length === 0) {
                     dropZone.classList.add('drag-over');
                 }
             }, false);
@@ -195,11 +207,11 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         dropZone.addEventListener('drop', (e) => {
-            if (selectedFile) return;
+            if (selectedFile || selectedFiles.length > 0) return;
             const dt = e.dataTransfer;
             const files = dt.files;
             if (files.length > 0) {
-                handleFileSelect(files[0]);
+                handleFileSelect(files);
             }
         });
 
@@ -270,6 +282,58 @@ document.addEventListener('DOMContentLoaded', () => {
         // Download Button
         btnDownload.addEventListener('click', downloadMarkdownFile);
 
+        // Copy HTML Button
+        btnCopyHtml.addEventListener('click', copyHtmlToClipboard);
+
+        // Download HTML Button
+        btnDownloadHtml.addEventListener('click', downloadHtmlFile);
+
+        // View/Edit Mode Buttons
+        btnViewMode.addEventListener('click', () => setEditorMode('view'));
+        btnEditMode.addEventListener('click', () => setEditorMode('edit'));
+
+        // Style Toggles for Preview Tab
+        document.querySelectorAll('.style-toggle-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const target = e.target;
+                const parent = target.parentElement;
+                parent.querySelectorAll('.style-toggle-btn').forEach(b => b.classList.remove('active'));
+                target.classList.add('active');
+                
+                if (target.dataset.theme) {
+                    htmlPreview.classList.remove('preview-theme-dark', 'preview-theme-light');
+                    htmlPreview.classList.add(`preview-theme-${target.dataset.theme}`);
+                } else if (target.dataset.font) {
+                    htmlPreview.classList.remove('preview-font-sans', 'preview-font-serif', 'preview-font-mono');
+                    htmlPreview.classList.add(`preview-font-${target.dataset.font}`);
+                }
+            });
+        });
+
+        // Toggle Export Dropdown
+        btnExportTrigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            exportDropdownMenu.classList.toggle('show');
+        });
+
+        // Close dropdown on click outside
+        document.addEventListener('click', () => {
+            exportDropdownMenu.classList.remove('show');
+        });
+
+        // Clear all history
+        btnClearHistory.addEventListener('click', () => {
+            if (conversionHistory.length === 0) return;
+            conversionHistory = [];
+            try {
+                localStorage.removeItem('markitdown_history');
+            } catch (err) {
+                console.error(err);
+            }
+            renderHistory();
+            showToast('success', 'Conversion history cleared!');
+        });
+
         // Tab switches
         tabBtns.forEach(btn => {
             btn.addEventListener('click', () => {
@@ -327,11 +391,40 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Handle File Selection
-    function handleFileSelect(file) {
-        selectedFile = file;
-        selectedFiles = []; // Clear folder if any
-        fileName.textContent = file.name;
-        fileSize.textContent = formatBytes(file.size);
+    function handleFileSelect(files) {
+        if (!files) return;
+        
+        // If files is a FileList or array, handle multiple files
+        if (files instanceof FileList || Array.isArray(files)) {
+            if (files.length === 1) {
+                // If only one file was selected, treat it as single file
+                selectedFile = files[0];
+                selectedFiles = [];
+                fileName.textContent = selectedFile.name;
+                fileSize.textContent = formatBytes(selectedFile.size);
+                fileOptionsContainer.style.display = 'none';
+            } else {
+                // Multiple files selected!
+                selectedFile = null;
+                selectedFiles = Array.from(files);
+                
+                let totalSize = 0;
+                selectedFiles.forEach(f => totalSize += f.size);
+                
+                fileName.textContent = `${selectedFiles.length} files selected`;
+                fileSize.textContent = formatBytes(totalSize);
+                
+                // Show Batch Options
+                fileOptionsContainer.style.display = 'block';
+            }
+        } else {
+            // Fallback for single file object
+            selectedFile = files;
+            selectedFiles = [];
+            fileName.textContent = selectedFile.name;
+            fileSize.textContent = formatBytes(selectedFile.size);
+            fileOptionsContainer.style.display = 'none';
+        }
         
         // Hide upload content, show file details
         dropZone.querySelector('.drop-zone-content').style.display = 'none';
@@ -345,17 +438,21 @@ document.addEventListener('DOMContentLoaded', () => {
         folderDropZone.style.pointerEvents = 'none';
         
         updateConvertButtonState();
-        showToast('info', `Selected file: ${file.name}`);
+        
+        const count = selectedFiles.length > 0 ? selectedFiles.length : 1;
+        showToast('info', `Selected ${count} file(s)`);
     }
 
     // Clear Selected File
     function clearFileSelection() {
         selectedFile = null;
+        selectedFiles = [];
         fileInput.value = '';
         
         // Restore upload content, hide file details
         dropZone.querySelector('.drop-zone-content').style.display = 'flex';
         fileDetails.style.display = 'none';
+        fileOptionsContainer.style.display = 'none';
         dropZone.style.borderStyle = 'dashed';
         
         // Enable other inputs
@@ -416,6 +513,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         folderName.textContent = fName;
         folderSize.textContent = `${selectedFiles.length} files (${formatBytes(totalSize)})`;
+        folderOptionsContainer.style.display = 'block';
         
         // Disable other inputs
         urlInput.disabled = true;
@@ -435,6 +533,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Restore upload content, hide folder details
         folderDropZone.querySelector('.drop-zone-content').style.display = 'flex';
         folderDetails.style.display = 'none';
+        folderOptionsContainer.style.display = 'none';
         folderDropZone.style.borderStyle = 'dashed';
         
         // Enable other inputs
@@ -567,17 +666,25 @@ document.addEventListener('DOMContentLoaded', () => {
                     body: JSON.stringify({ url: targetUrl })
                 });
             } else if (isFolder) {
-                let fName = 'folder';
-                if (selectedFiles[0].webkitRelativePath) {
+                let fName = 'batch_files';
+                if (selectedFiles[0] && selectedFiles[0].webkitRelativePath) {
                     fName = selectedFiles[0].webkitRelativePath.split('/')[0];
                 }
                 currentDocumentName = fName;
-                logToConsole(`Uploading folder with ${selectedFiles.length} files...`, 'info');
+                logToConsole(`Uploading batch with ${selectedFiles.length} files...`, 'info');
                 
                 const formData = new FormData();
                 selectedFiles.forEach(f => {
                     formData.append('files', f);
                 });
+                
+                let exportType = 'merge';
+                if (selectedFiles[0] && selectedFiles[0].webkitRelativePath) {
+                    exportType = document.querySelector('input[name="folderExportType"]:checked')?.value || 'merge';
+                } else {
+                    exportType = document.querySelector('input[name="fileExportType"]:checked')?.value || 'merge';
+                }
+                formData.append('export_type', exportType);
                 
                 res = await fetch('/api/convert-folder', {
                     method: 'POST',
@@ -601,6 +708,38 @@ document.addEventListener('DOMContentLoaded', () => {
             if (res.ok) {
                 const data = await res.json();
                 if (data.success) {
+                    if (data.export_type === 'zip') {
+                        statusPercent.textContent = '100%';
+                        progressBarFill.style.width = '100%';
+                        progressBarFill.closest('.progress-bar-container').classList.remove('animating');
+                        logToConsole('ZIP archive generated successfully! Downloading...', 'success');
+                        
+                        const byteCharacters = atob(data.content);
+                        const byteNumbers = new Array(byteCharacters.length);
+                        for (let i = 0; i < byteCharacters.length; i++) {
+                            byteNumbers[i] = byteCharacters.charCodeAt(i);
+                        }
+                        const byteArray = new Uint8Array(byteNumbers);
+                        const blob = new Blob([byteArray], {type: "application/zip"});
+                        
+                        const link = document.createElement("a");
+                        link.href = URL.createObjectURL(blob);
+                        link.download = data.filename;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        URL.revokeObjectURL(link.href);
+                        
+                        btnCopy.disabled = true;
+                        btnDownload.disabled = true;
+                        btnCopyHtml.disabled = true;
+                        btnDownloadHtml.disabled = true;
+                        btnExportTrigger.disabled = true;
+                        
+                        showToast('success', 'Folder converted successfully! ZIP downloaded.');
+                        return;
+                    }
+                    
                     // Update progress completion
                     statusPercent.textContent = '100%';
                     progressBarFill.style.width = '100%';
@@ -614,6 +753,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Enable action buttons
                     btnCopy.disabled = false;
                     btnDownload.disabled = false;
+                    btnCopyHtml.disabled = false;
+                    btnDownloadHtml.disabled = false;
+                    btnExportTrigger.disabled = false;
                     
                     // Save to history list
                     addToHistory(currentDocumentName, currentMarkdown);
@@ -652,8 +794,11 @@ document.addEventListener('DOMContentLoaded', () => {
         markdownTextarea.value = markdownText;
         outputFileInfo.textContent = filename;
         
-        // Update Line Numbers
-        updateLineNumbers(markdownText);
+        // Sync Raw highlighted view
+        rawMarkdownCode.textContent = markdownText || 'Your converted Markdown output will appear here...';
+        if (editorMode === 'view' && markdownText && window.Prism) {
+            Prism.highlightElement(rawMarkdownCode);
+        }
         
         // Render Preview HTML
         if (window.marked) {
@@ -663,20 +808,33 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Generate Line numbers for Raw textarea
-    function updateLineNumbers(text) {
-        const lines = text.split('\n');
-        const count = Math.max(lines.length, 1);
-        let numbersHTML = '';
-        for (let i = 1; i <= count; i++) {
-            numbersHTML += `<span>${i}</span>`;
+    function setEditorMode(mode) {
+        editorMode = mode;
+        if (mode === 'view') {
+            btnViewMode.classList.add('active');
+            btnEditMode.classList.remove('active');
+            rawCodeContainer.style.display = 'block';
+            markdownTextarea.style.display = 'none';
+            // Refresh code highlighting
+            rawMarkdownCode.textContent = markdownTextarea.value || 'Your converted Markdown output will appear here...';
+            if (markdownTextarea.value && window.Prism) {
+                Prism.highlightElement(rawMarkdownCode);
+            }
+        } else {
+            btnEditMode.classList.add('active');
+            btnViewMode.classList.remove('active');
+            markdownTextarea.style.display = 'block';
+            rawCodeContainer.style.display = 'none';
+            markdownTextarea.focus();
         }
-        lineNumbers.innerHTML = numbersHTML;
     }
 
-    // Sync line numbering scroll with textarea scroll
-    markdownTextarea.addEventListener('scroll', () => {
-        lineNumbers.scrollTop = markdownTextarea.scrollTop;
+    // Sync edited text back to state
+    markdownTextarea.addEventListener('input', () => {
+        currentMarkdown = markdownTextarea.value;
+        if (window.marked) {
+            htmlPreview.innerHTML = marked.parse(currentMarkdown);
+        }
     });
 
     function escapeHtml(unsafe) {
@@ -768,10 +926,16 @@ document.addEventListener('DOMContentLoaded', () => {
         historyList.innerHTML = '';
         if (conversionHistory.length === 0) {
             historyList.innerHTML = '<span class="history-empty">No recent conversions</span>';
+            btnClearHistory.style.display = 'none';
             return;
         }
         
+        btnClearHistory.style.display = 'block';
+        
         conversionHistory.forEach(item => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'history-item-wrapper';
+            
             const btn = document.createElement('span');
             btn.className = 'history-item';
             btn.textContent = item.name;
@@ -782,10 +946,91 @@ document.addEventListener('DOMContentLoaded', () => {
                 displayMarkdown(currentMarkdown, currentDocumentName);
                 btnCopy.disabled = false;
                 btnDownload.disabled = false;
+                btnCopyHtml.disabled = false;
+                btnDownloadHtml.disabled = false;
+                btnExportTrigger.disabled = false;
                 switchTab('raw');
                 showToast('info', `Loaded from history: ${item.name}`);
             });
-            historyList.appendChild(btn);
+            
+            const btnDelete = document.createElement('button');
+            btnDelete.className = 'btn-delete-history-item';
+            btnDelete.innerHTML = '&times;';
+            btnDelete.title = `Remove ${item.name} from history`;
+            btnDelete.addEventListener('click', (e) => {
+                e.stopPropagation();
+                deleteHistoryItem(item.name);
+            });
+            
+            wrapper.appendChild(btn);
+            wrapper.appendChild(btnDelete);
+            historyList.appendChild(wrapper);
         });
+    }
+
+    function deleteHistoryItem(name) {
+        conversionHistory = conversionHistory.filter(item => item.name !== name);
+        try {
+            localStorage.setItem('markitdown_history', JSON.stringify(conversionHistory));
+        } catch (err) {
+            console.error('Failed to save history to localStorage', err);
+        }
+        renderHistory();
+        showToast('info', `Removed ${name} from history`);
+    }
+
+    function copyHtmlToClipboard() {
+        const htmlContent = window.marked ? marked.parse(currentMarkdown || '') : currentMarkdown;
+        if (!htmlContent) return;
+        navigator.clipboard.writeText(htmlContent)
+            .then(() => {
+                showToast('success', 'HTML copied to clipboard!');
+            })
+            .catch(err => {
+                showToast('error', 'Failed to copy HTML.');
+            });
+    }
+
+    function downloadHtmlFile() {
+        const htmlContent = window.marked ? marked.parse(currentMarkdown || '') : currentMarkdown;
+        if (!htmlContent) return;
+        
+        let baseName = 'converted_output';
+        if (currentDocumentName && currentDocumentName !== 'URL') {
+            const idx = currentDocumentName.lastIndexOf('.');
+            baseName = idx !== -1 ? currentDocumentName.substring(0, idx) : currentDocumentName;
+            baseName = baseName.replace(/[^a-zA-Z0-9_\-]/g, '_').substring(0, 50);
+        }
+        
+        const fullHtml = `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>${currentDocumentName}</title>
+<style>
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; max-width: 800px; margin: 40px auto; padding: 0 20px; color: #0f172a; }
+pre { background: #f1f5f9; padding: 16px; border-radius: 6px; overflow-x: auto; }
+code { font-family: monospace; font-size: 0.9em; background: #f1f5f9; padding: 2px 4px; border-radius: 4px; color: #b91c1c; }
+blockquote { border-left: 4px solid #2563eb; padding-left: 16px; color: #475569; margin: 20px 0; font-style: italic; }
+table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+th, td { border: 1px solid #e2e8f0; padding: 8px 12px; text-align: left; }
+th { background: #f8fafc; }
+</style>
+</head>
+<body>
+${htmlContent}
+</body>
+</html>`;
+
+        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `${baseName}.html`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('success', `Downloaded ${baseName}.html`);
     }
 });

@@ -9,9 +9,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&family=Orbitron:wght@400..900&family=Outfit:wght@100..900&display=swap" rel="stylesheet">
     <!-- Main Style -->
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=1.7">
     <!-- Marked.js Markdown Parser -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Prism.js Syntax Highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markdown.min.js"></script>
 </head>
 <body>
     <!-- Background grid decoration -->
@@ -57,7 +61,7 @@
                 <div class="panel-body">
                     <!-- Drop Zone -->
                     <div class="drop-zone" id="dropZone">
-                        <input type="file" id="fileInput" class="file-input" hidden>
+                        <input type="file" id="fileInput" class="file-input" multiple hidden>
                         <div class="drop-zone-content">
                             <div class="drop-icon">
                                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -66,7 +70,7 @@
                                     <line x1="12" y1="3" x2="12" y2="15"></line>
                                 </svg>
                             </div>
-                            <h3>Drag & drop your file here</h3>
+                            <h3>Drag & drop files here</h3>
                             <p class="browse-text">or <span class="highlight">browse files</span> from your device</p>
                             <span class="formats-info">PDF, Word, Excel, PPTX, EPub, ZIP, HTML, CSV, JSON, XML, TXT</span>
                         </div>
@@ -91,6 +95,23 @@
                                     <line x1="6" y1="6" x2="18" y2="18"></line>
                                 </svg>
                             </button>
+                        </div>
+                    </div>
+
+                    <!-- File Export Options -->
+                    <div class="folder-options" id="fileOptionsContainer" style="display: none; margin-bottom: 16px; margin-top: 12px;">
+                        <span class="options-label">Batch Export Mode</span>
+                        <div class="radio-group">
+                            <label class="radio-label">
+                                <input type="radio" name="fileExportType" value="merge" checked>
+                                <span class="radio-custom"></span>
+                                <span class="radio-text">Merge to single .md</span>
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="fileExportType" value="zip">
+                                <span class="radio-custom"></span>
+                                <span class="radio-text">Export individual files (ZIP)</span>
+                            </label>
                         </div>
                     </div>
 
@@ -131,6 +152,23 @@
                                     <line x1="6" y1="6" x2="18" y2="18"></line>
                                 </svg>
                             </button>
+                        </div>
+                    </div>
+
+                    <!-- Folder Export Options -->
+                    <div class="folder-options" id="folderOptionsContainer" style="display: none; margin-bottom: 16px;">
+                        <span class="options-label">Folder Export Mode</span>
+                        <div class="radio-group">
+                            <label class="radio-label">
+                                <input type="radio" name="folderExportType" value="merge" checked>
+                                <span class="radio-custom"></span>
+                                <span class="radio-text">Merge to single .md</span>
+                            </label>
+                            <label class="radio-label">
+                                <input type="radio" name="folderExportType" value="zip">
+                                <span class="radio-custom"></span>
+                                <span class="radio-text">Export individual files (ZIP)</span>
+                            </label>
                         </div>
                     </div>
 
@@ -208,25 +246,60 @@
                     <div class="output-toolbar">
                         <span class="output-file-info" id="outputFileInfo">No active document</span>
                         <div class="toolbar-actions">
-                            <button class="btn-secondary" id="btnCopy" disabled>
-                                <span class="btn-icon">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                                    </svg>
-                                </span>
-                                Copy Code
-                            </button>
-                            <button class="btn-secondary" id="btnDownload" disabled>
-                                <span class="btn-icon">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                        <polyline points="7 10 12 15 17 10"></polyline>
-                                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                                    </svg>
-                                </span>
-                                Download .md
-                            </button>
+                            <div class="export-dropdown-container">
+                                <button class="btn-secondary btn-export-trigger" id="btnExportTrigger" disabled>
+                                    <span class="btn-icon">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                            <polyline points="17 8 12 3 7 8"></polyline>
+                                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                                        </svg>
+                                    </span>
+                                    Export Document
+                                    <span class="dropdown-chevron">
+                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                            <path d="M6 9l6 6 6-6"></path>
+                                        </svg>
+                                    </span>
+                                </button>
+                                <div class="export-dropdown-menu" id="exportDropdownMenu">
+                                    <div class="dropdown-category">MARKDOWN (.MD)</div>
+                                    <button class="dropdown-item" id="btnCopy">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                        </svg>
+                                        Copy Markdown
+                                    </button>
+                                    <button class="dropdown-item" id="btnDownload">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                            <polyline points="7 10 12 15 17 10"></polyline>
+                                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                                        </svg>
+                                        Download Markdown
+                                    </button>
+                                    
+                                    <div class="dropdown-divider"></div>
+                                    
+                                    <div class="dropdown-category">HTML WEB DOCUMENT</div>
+                                    <button class="dropdown-item" id="btnCopyHtml">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polyline points="16 18 22 12 16 6"></polyline>
+                                            <polyline points="8 6 2 12 8 18"></polyline>
+                                        </svg>
+                                        Copy HTML
+                                    </button>
+                                    <button class="dropdown-item" id="btnDownloadHtml">
+                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                            <polyline points="7 10 12 15 17 10"></polyline>
+                                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                                        </svg>
+                                        Download HTML (.html)
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -235,16 +308,49 @@
                         <!-- Raw Code Tab (Default) -->
                         <div class="tab-content" id="tabContentRaw">
                             <div class="code-editor-wrapper">
-                                <div class="line-numbers" id="lineNumbers">
-                                    <span>1</span>
+                                <div class="editor-view-selector">
+                                    <button class="view-mode-btn active" id="btnViewMode">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                            <circle cx="12" cy="12" r="3"></circle>
+                                        </svg>
+                                        Highlight Mode
+                                    </button>
+                                    <button class="view-mode-btn" id="btnEditMode">
+                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                                            <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                                        </svg>
+                                        Edit Mode
+                                    </button>
                                 </div>
-                                <textarea class="markdown-textarea" id="markdownTextarea" readonly placeholder="Your converted Markdown output will appear here..."></textarea>
+                                <div class="raw-code-container" id="rawCodeContainer">
+                                    <pre><code class="language-markdown" id="rawMarkdownCode">Your converted Markdown output will appear here...</code></pre>
+                                </div>
+                                <textarea class="markdown-textarea" id="markdownTextarea" placeholder="Your converted Markdown output will appear here..." style="display: none;"></textarea>
                             </div>
                         </div>
 
                         <!-- Rendered HTML Tab -->
                         <div class="tab-content" id="tabContentPreview" style="display: none;">
-                            <div class="html-preview" id="htmlPreview">
+                            <div class="preview-toolbar-controls">
+                                <div class="control-segment">
+                                    <span class="control-lbl">THEME:</span>
+                                    <div class="control-btn-group">
+                                        <button class="style-toggle-btn active" data-theme="dark">Dark</button>
+                                        <button class="style-toggle-btn" data-theme="light">Light</button>
+                                    </div>
+                                </div>
+                                <div class="control-segment">
+                                    <span class="control-lbl">FONT:</span>
+                                    <div class="control-btn-group">
+                                        <button class="style-toggle-btn active" data-font="sans">Sans</button>
+                                        <button class="style-toggle-btn" data-font="serif">Serif</button>
+                                        <button class="style-toggle-btn" data-font="mono">Mono</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="html-preview preview-theme-dark preview-font-sans" id="htmlPreview">
                                 <p class="preview-placeholder">Your document preview will appear here...</p>
                             </div>
                         </div>
@@ -259,7 +365,10 @@
         <!-- History & Info Footer -->
         <footer class="app-footer">
             <div class="footer-left">
-                <span class="footer-title">RECENT CONVERSIONS</span>
+                <div class="history-header-wrapper">
+                    <span class="footer-title">RECENT CONVERSIONS</span>
+                    <button class="btn-clear-history" id="btnClearHistory" title="Clear all recent conversions">Clear All</button>
+                </div>
                 <div class="history-list" id="historyList">
                     <span class="history-empty">No recent conversions</span>
                 </div>
@@ -271,6 +380,6 @@
     </div>
     
     <!-- Main Logic Script -->
-    <script src="app.js"></script>
+    <script src="app.js?v=1.7"></script>
 </body>
 </html>
