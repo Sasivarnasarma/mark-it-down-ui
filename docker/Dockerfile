@@ -17,17 +17,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Copy requirements file first to take advantage of Docker cache layering
-COPY backend/requirements.txt /app/requirements.txt
+COPY requirements.txt /app/requirements.txt
 
 # Upgrade pip and install all Python dependencies
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r /app/requirements.txt
 
-# Copy the rest of the backend files into the container
-COPY backend/ /app/backend/
+# Create a non-privileged system user for running the application securely
+RUN groupadd -r -g 10001 appgroup && \
+    useradd -r -u 10001 -g appgroup -m -d /home/appuser -s /sbin/nologin appuser
 
-# Set working directory to the backend folder
-WORKDIR /app/backend
+# Copy the rest of the application files into the container with appropriate ownership
+COPY --chown=appuser:appgroup app/ /app/app/
+
+# Switch to the non-privileged user
+USER appuser
 
 # Expose port 8000 for the FastAPI application
 EXPOSE 8000

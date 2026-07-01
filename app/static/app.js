@@ -106,7 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <p>Web browsers restrict local pages (<code>file://</code>) from communicating with backend services for security reasons.</p>
                 <p class="instruction">To run MarkItDown Studio and start the backend server automatically, please double-click the launcher script in your project folder:</p>
                 <div class="file-path-box">
-                    <code>Launch_MarkItDown_Studio.bat</code>
+                    <code>run.bat</code>
                 </div>
                 <div class="warning-buttons">
                     <button class="btn-primary" id="btnDismissWarning">CONTINUE ANYWAY</button>

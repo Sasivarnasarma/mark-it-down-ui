@@ -3,11 +3,11 @@ import sys
 import subprocess
 
 def main():
-    # Set the working directory to the directory containing run.py (backend/)
-    backend_dir = os.path.dirname(os.path.abspath(__file__))
-    os.chdir(backend_dir)
+    # Set the working directory to the directory containing run.py (project root)
+    project_dir = os.path.dirname(os.path.abspath(__file__))
+    os.chdir(project_dir)
     
-    venv_dir = os.path.join(backend_dir, "venv")
+    venv_dir = os.path.join(project_dir, "venv")
     
     # Path to virtual environment python
     if sys.platform == "win32":
@@ -30,13 +30,16 @@ def main():
             
         # Ensure pip is up to date and requirements are installed
         print("Checking/installing dependencies from requirements.txt...")
-        requirements_path = os.path.join(backend_dir, "requirements.txt")
+        requirements_path = os.path.join(project_dir, "requirements.txt")
         
         # Upgrade pip first
         subprocess.run([venv_python, "-m", "pip", "install", "--upgrade", "pip"], check=True)
         
         # Install requirements
         subprocess.run([venv_python, "-m", "pip", "install", "-r", requirements_path], check=True)
+        
+        # Clear the terminal screen to present a clean startup display
+        os.system('cls' if os.name == 'nt' else 'clear')
         
         # Start the app via the venv python
         print("\n" + "="*50)
@@ -47,7 +50,7 @@ def main():
         # Run uvicorn in reload mode
         cmd = [venv_python, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000", "--reload"]
         try:
-            subprocess.run(cmd, cwd=backend_dir)
+            subprocess.run(cmd, cwd=project_dir)
         except KeyboardInterrupt:
             print("\nStopping MarkItDown Studio...")
     else:

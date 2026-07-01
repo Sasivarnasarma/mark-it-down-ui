@@ -4,12 +4,15 @@ echo ==========================================
 echo Starting MarkItDown Studio...
 echo ==========================================
 
-:: Navigate to the backend directory relative to this script
-cd /d "%~dp0backend"
+:: Navigate to the directory containing this script (project root)
+cd /d "%~dp0"
 
-:: Start the Python backend in a separate window so it runs in the background
-echo Starting backend server...
-start "MarkItDown Studio Server" venv\Scripts\python.exe run.py
+:: Check if the virtual environment python exists; if not, bootstrap with system python
+if exist venv\Scripts\python.exe (
+    start "MarkItDown Studio Server" venv\Scripts\python.exe run.py
+) else (
+    start "MarkItDown Studio Server" python run.py
+)
 
 :: Give the server a couple of seconds to initialize and start listening on port 8000
 echo Waiting for server to start...
