@@ -16,7 +16,7 @@ if exist venv\Scripts\python.exe (
 
 :: Give the server a couple of seconds to initialize and start listening on port 8000
 echo Waiting for server to start...
-timeout /t 3 /nobreak >nul
+timeout /t 10 /nobreak >nul
 
 :: Open the default browser to the application page
 echo Opening browser to http://127.0.0.1:8000...
